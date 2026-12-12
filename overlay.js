@@ -1,8 +1,9 @@
-/* CATSO MEGA MATH 2026 quiz: update countdown + hidden random background music.
+/* CATSO MEGA MATH 2026: update countdown + hidden random background music + SECRET DEBUG MENU.
    - 20:00 countdown that restarts every time the visitor comes back
    - at 0 it shows GET OUT and reloads the page
    - random bgm1.mp3 ... bgm7.mp3 in the background, no title or controls shown
-   Works on its own (<script src="overlay.js"></script>) or through shell.html. */
+   - debug menu (secret): type  debug  or press the ` key, or tap the countdown 5 times, or hold it for 1.2 seconds
+   Jumpscare hook: set  window.CATSO.jumpscare = function () { ... }  (see jumpscare.js). */
 (function () {
   "use strict";
   var TOTAL = 20 * 60 * 1000;   // countdown length
@@ -11,8 +12,8 @@
   var TRACKS = ["bgm1.mp3", "bgm2.mp3", "bgm3.mp3", "bgm4.mp3", "bgm5.mp3", "bgm6.mp3", "bgm7.mp3"];
 
   var CSS =
-    ".cd,.cdb,.cdd{font-family:Orbitron,'Segoe UI',ui-monospace,Menlo,Consolas,monospace}" +
-    ".cd{--c:#4df3ff;--g:rgba(77,243,255,.5);position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000;pointer-events:none;min-width:156px;padding:8px 14px 10px 12px;color:var(--c);background:linear-gradient(135deg,rgba(3,14,20,.86),rgba(4,8,14,.78));border:1px solid rgba(77,243,255,.28);box-shadow:0 0 18px -4px var(--g),inset 0 0 14px -8px var(--g);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);overflow:hidden}" +
+    ".cd,.cdb,.cdd,.cdj,.dbg{font-family:Orbitron,'Segoe UI',ui-monospace,Menlo,Consolas,monospace}" +
+    ".cd{--c:#4df3ff;--g:rgba(77,243,255,.5);position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000;pointer-events:none;min-width:156px;padding:8px 14px 10px 12px;color:var(--c);background:linear-gradient(135deg,rgba(3,14,20,.86),rgba(4,8,14,.78));border:1px solid rgba(77,243,255,.28);box-shadow:0 0 18px -4px var(--g),inset 0 0 14px -8px var(--g);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}" +
     ".cd:before,.cd:after{content:'';position:absolute;width:10px;height:10px;border:2px solid var(--c);pointer-events:none}" +
     ".cd:before{top:-1px;left:-1px;border-right:0;border-bottom:0}" +
     ".cd:after{right:-1px;bottom:-1px;border-left:0;border-top:0}" +
@@ -38,6 +39,26 @@
     ".cdd .go:before{color:#4df3ff;text-shadow:none;clip-path:inset(0 0 58% 0);animation:cdG1 .8s infinite steps(2)}" +
     ".cdd .go:after{color:#ff2b4d;text-shadow:none;clip-path:inset(56% 0 0 0);animation:cdG2 .6s infinite steps(2)}" +
     ".cdd .sb{position:relative;font-size:clamp(10px,2.8vw,16px);letter-spacing:.42em;text-indent:.42em;color:#ff8da0;font-weight:700}" +
+    ".cdj{position:fixed;inset:0;z-index:2147483500;display:none;align-items:center;justify-content:center;padding:20px;text-align:center;background:#fff;color:#000;font-size:clamp(26px,8vw,90px);font-weight:900;line-height:1.1;animation:cdFlash .3s steps(3)}" +
+    ".cdj.on{display:flex}" +
+    /* debug menu */
+    ".dbg{position:fixed;top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));z-index:2147483640;display:none;width:min(92vw,360px);max-height:calc(100vh - 20px);overflow:auto;padding:12px;background:rgba(3,10,14,.96);border:1px solid rgba(77,243,255,.5);color:#bff8ff;font-size:11px;font-weight:600;line-height:1.35;box-shadow:0 0 30px -6px rgba(77,243,255,.5);-webkit-overflow-scrolling:touch}" +
+    ".dbg.on{display:block}.dbg *{box-sizing:border-box}" +
+    ".dbg .hd{display:flex;align-items:center;gap:8px;letter-spacing:.2em;font-weight:900;font-size:13px;color:#4df3ff}" +
+    ".dbg .hd button{flex:0 0 auto;margin-left:auto;padding:6px 10px}" +
+    ".dbg .sec{margin:12px 0 4px;padding-top:8px;border-top:1px dashed rgba(77,243,255,.3);letter-spacing:.2em;color:#4df3ff;display:flex;justify-content:space-between;gap:8px}" +
+    ".dbg .sec span{letter-spacing:.05em;color:#ff8da0;text-align:right}" +
+    ".dbg .r{display:flex;gap:6px;margin:6px 0}" +
+    ".dbg button{flex:1 1 0;min-width:0;font:inherit;color:#4df3ff;background:rgba(77,243,255,.08);border:1px solid rgba(77,243,255,.45);padding:8px 4px;letter-spacing:.05em;cursor:pointer;touch-action:manipulation}" +
+    ".dbg button:active{background:rgba(77,243,255,.35)}" +
+    ".dbg button.w{color:#ff8da0;border-color:rgba(255,59,92,.6);background:rgba(255,59,92,.08)}" +
+    ".dbg button.on{background:#4df3ff;color:#001015}" +
+    ".dbg button:disabled{opacity:.3}" +
+    ".dbg .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}" +
+    ".dbg input[type=range]{width:100%;margin:4px 0;accent-color:#4df3ff}" +
+    ".dbg .sk{display:flex;align-items:center;gap:6px}.dbg .sk span{flex:0 0 auto;font-variant-numeric:tabular-nums}.dbg .sk input{flex:1 1 auto;min-width:0}" +
+    ".dbg .vl{display:flex;align-items:center;gap:8px}.dbg .vl input{flex:1;min-width:0}" +
+    ".dbg pre{margin:6px 0 0;padding:6px;max-height:110px;overflow:auto;white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.45);color:#8fdcea;font:500 10px/1.4 ui-monospace,Menlo,Consolas,monospace}" +
     "@keyframes cdScan{to{background-position:0 60px}}" +
     "@keyframes cdBlink{50%{opacity:.15}}" +
     "@keyframes cdPulse{50%{box-shadow:0 0 28px 0 var(--g),inset 0 0 18px -6px var(--g)}}" +
@@ -46,11 +67,19 @@
     "@keyframes cdShake{0%,100%{transform:translate(0)}25%{transform:translate(-5px,2px)}50%{transform:translate(4px,-3px)}75%{transform:translate(-3px,-2px)}}" +
     "@keyframes cdG1{0%{transform:translate(-6px,0)}50%{transform:translate(5px,-2px);clip-path:inset(20% 0 40% 0)}100%{transform:translate(-3px,1px)}}" +
     "@keyframes cdG2{0%{transform:translate(6px,0)}50%{transform:translate(-5px,2px);clip-path:inset(40% 0 20% 0)}100%{transform:translate(3px,-1px)}}" +
-    "@media (prefers-reduced-motion:reduce){.cd,.cd *,.cdb *,.cdd,.cdd *{animation:none!important}}";
+    "@media (prefers-reduced-motion:reduce){.cd,.cd *,.cdb *,.cdd,.cdd *,.cdj{animation:none!important}}";
+
+  /* ---------------- tiny log (shown in the debug menu) ---------------- */
+  var logs = [];
+  function log(m) {
+    var d = new Date();
+    logs.push(pad(d.getMinutes()) + ":" + pad(d.getSeconds()) + " " + m);
+    if (logs.length > 12) logs.shift();
+  }
 
   /* ---------------- countdown ---------------- */
-  var deadline = 0, dead = false, last = -1, lastTick = Date.now();
-  var hud, tm, br, big, bigN, deadEl;
+  var deadline = 0, dead = false, last = -1, lastTick = Date.now(), paused = false, pausedMs = TOTAL;
+  var hud, tm, br, big, bigN, deadEl, jsEl, dbg, dbgOpen = false, dbgTimer;
 
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   function el(tag, cls, html) {
@@ -59,6 +88,7 @@
     e.innerHTML = html;
     return e;
   }
+  function remaining() { return paused ? pausedMs : Math.max(0, deadline - Date.now()); }
 
   function build() {
     var st = document.createElement("style");
@@ -66,25 +96,50 @@
     document.head.appendChild(st);
     var fl = document.createElement("link");
     fl.rel = "stylesheet";
-    fl.href = "https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap";
+    fl.href = "https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap";
     document.head.appendChild(fl);
 
     hud = el("div", "cd", '<span class="sc"></span><div class="tp"><i class="dt"></i><span>UPDATE IN</span><span class="sy">SYS//01</span></div><div class="tm">20:00</div><div class="br"><b></b></div>');
     hud.setAttribute("role", "timer");
     hud.setAttribute("aria-live", "off");
+    hud.style.pointerEvents = "auto"; // the countdown is the secret debug handle (5 taps / long press)
     big = el("div", "cdb", '<div class="n"></div><div class="l">SYSTEM UPDATE IMMINENT</div>');
     big.setAttribute("aria-hidden", "true");
     deadEl = el("div", "cdd", '<div class="go" data-t="GET OUT">GET OUT</div><div class="sb">SESSION TERMINATED \u00b7 REBOOTING</div>');
+    jsEl = el("div", "cdj", "JUMPSCARE SLOT EMPTY");
+    jsEl.setAttribute("aria-hidden", "true");
+
+    var songs = TRACKS.map(function (t, i) { return '<button type="button" data-s="' + i + '">' + (i + 1) + "</button>"; }).join("");
+    dbg = el("div", "dbg",
+      '<div class="hd">DEBUG<button type="button" data-a="x">X</button></div>' +
+      '<div class="sec">TIMER<span class="v-t"></span></div>' +
+      '<div class="r"><button type="button" data-t="10000">0:10</button><button type="button" data-t="30000">0:30</button><button type="button" data-t="60000">1:00</button><button type="button" data-t="300000">5:00</button></div>' +
+      '<div class="r"><button type="button" data-a="trst">RESET 20:00</button><button type="button" data-a="tpz" class="tpz">PAUSE TIMER</button></div>' +
+      '<div class="sec">GET OUT</div>' +
+      '<div class="r"><button type="button" data-a="dry" class="w">TEST (NO RELOAD)</button><button type="button" data-a="real" class="w">REAL (RELOADS)</button></div>' +
+      '<div class="sec">MUSIC<span class="v-s"></span></div>' +
+      '<div class="sk"><span class="tc">0:00</span><input class="sk-r" type="range" min="0" max="1000" value="0" aria-label="Seek"><span class="td">0:00</span></div>' +
+      '<div class="r"><button type="button" data-a="prev">PREV</button><button type="button" data-a="pp" class="pp">PLAY</button><button type="button" data-a="next">NEXT</button></div>' +
+      '<label class="vl">VOL<input class="vo" type="range" min="0" max="100" value="30" aria-label="Volume"></label>' +
+      '<div class="sg">' + songs + '</div>' +
+      '<div class="sec">JUMPSCARE<span class="v-j"></span></div>' +
+      '<div class="r"><button type="button" data-a="js" class="w">FIRE JUMPSCARE</button></div>' +
+      '<div class="sec">LOG</div><pre class="lg"></pre>');
+    dbg.setAttribute("role", "dialog");
+    dbg.setAttribute("aria-label", "Debug menu");
+
     document.body.appendChild(hud);
     document.body.appendChild(big);
     document.body.appendChild(deadEl);
+    document.body.appendChild(jsEl);
+    document.body.appendChild(dbg);
     tm = hud.querySelector(".tm");
     br = hud.querySelector(".br b");
     bigN = big.querySelector(".n");
   }
 
   function render(force) {
-    var ms = Math.max(0, deadline - Date.now()), s = Math.ceil(ms / 1000);
+    var ms = remaining(), s = Math.ceil(ms / 1000);
     br.style.width = (ms / TOTAL * 100) + "%";
     if (s === last && !force) return;
     last = s;
@@ -104,27 +159,55 @@
   // the countdown starts over every time the visitor (re)appears
   function reset() {
     if (dead) return;
-    deadline = Date.now() + TOTAL;
+    if (paused) pausedMs = TOTAL; else deadline = Date.now() + TOTAL;
     last = -1;
     render(true);
   }
+  function setRemaining(ms) {
+    if (dead) return;
+    ms = Math.max(1000, ms);
+    if (paused) pausedMs = ms; else deadline = Date.now() + ms;
+    last = -1;
+    render(true);
+    log("timer set to " + fmt(ms / 1000));
+  }
+  function setPaused(p) {
+    if (p === paused || dead) return;
+    if (p) { pausedMs = remaining(); paused = true; }
+    else { deadline = Date.now() + pausedMs; paused = false; }
+    log(paused ? "timer paused" : "timer running");
+  }
 
-  function die() {
+  // real = true: GET OUT then reload (normal behaviour). real = false: GET OUT test, then everything comes back
+  function die(real) {
+    if (dead) return;
     dead = true;
     want = false;
     hud.style.display = "none";
     big.classList.remove("on");
     deadEl.classList.add("on");
     fadeTo(0, 800, function () { audio.pause(); });
-    setTimeout(function () { location.reload(); }, REBOOT_MS);
+    log("GET OUT (" + (real ? "real, reloads" : "test") + ")");
+    setTimeout(function () {
+      if (real) { location.reload(); return; }
+      dead = false;
+      deadEl.classList.remove("on");
+      hud.style.display = "";
+      want = true;
+      audio.volume = 0;
+      reset();
+      start();
+      log("back from GET OUT test");
+    }, REBOOT_MS);
   }
 
   function tick() {
     var now = Date.now(), gap = now - lastTick;
     lastTick = now;
     if (dead || document.hidden) return;
+    if (paused) { render(false); return; }
     if (gap > 3000) { reset(); return; } // timers were frozen (sleep / background): treat as coming back
-    if (now >= deadline) { die(); return; }
+    if (now >= deadline) { die(true); return; }
     render(false);
   }
 
@@ -132,7 +215,7 @@
   var audio = new Audio();
   audio.preload = "auto";
   audio.volume = 0;
-  var bag = [], current = -1, failed = {}, want = true, started = false, resumeAfter = false, docs = [], fadeT;
+  var bag = [], hist = [], current = -1, failed = {}, want = true, started = false, resumeAfter = false, docs = [], fadeT = null;
   var EV = ["pointerdown", "click", "keydown", "touchend"];
 
   function shuffle(a) {
@@ -156,11 +239,16 @@
       if (!failed[i]) return i;
     }
   }
-  function loadNext() {
-    var i = nextIndex();
-    if (i < 0) { want = false; detach(); return false; } // no working files: stay silent
+  function load(i, noPush) {
+    if (!noPush && current >= 0 && current !== i) { hist.push(current); if (hist.length > 30) hist.shift(); }
     current = i;
     audio.src = TRACKS[i];
+    log("track " + TRACKS[i]);
+  }
+  function loadNext() {
+    var i = nextIndex();
+    if (i < 0) { want = false; detach(); log("no working music files: staying silent"); return false; }
+    load(i);
     return true;
   }
   function fadeTo(v, ms, done) {
@@ -169,7 +257,7 @@
     fadeT = setInterval(function () {
       var k = Math.min(1, (Date.now() - t0) / ms);
       audio.volume = Math.max(0, Math.min(1, from + (v - from) * k));
-      if (k === 1) { clearInterval(fadeT); if (done) done(); }
+      if (k === 1) { clearInterval(fadeT); fadeT = null; if (done) done(); }
     }, 50);
   }
   function start() {
@@ -180,16 +268,15 @@
   }
   audio.addEventListener("playing", function () {
     if (!want) return;
-    started = true;
     detach();
     if (audio.volume < VOL && !fadeT) fadeTo(VOL, 1500);
-    else if (audio.volume < VOL) fadeTo(VOL, 1500);
   });
   audio.addEventListener("ended", function () {
     if (loadNext()) audio.play().catch(function () {});
   });
   audio.addEventListener("error", function () {
     if (current < 0) return;
+    log(TRACKS[current] + " FAILED (missing or broken file?)");
     failed[current] = true;
     if (loadNext()) audio.play().catch(function () {});
   });
@@ -208,24 +295,167 @@
   }
   function pauseMusic() { if (!audio.paused) { resumeAfter = true; audio.pause(); } }
   function resumeMusic() { if (resumeAfter && want) { resumeAfter = false; audio.play().catch(function () {}); } }
-  function focusFrame() { try { if (window.CATSO_FRAME) window.CATSO_FRAME.contentWindow.focus(); } catch (e) {} }
+
+  // controls used by the debug menu
+  function playIndex(i) {
+    if (failed[i]) return;
+    bag = bag.filter(function (x) { return x !== i; });
+    want = true;
+    load(i);
+    start();
+  }
+  function nextTrack() { if (loadNext()) { want = true; start(); } }
+  function prevTrack() {
+    if (current < 0 || audio.currentTime > 3 || !hist.length) {
+      if (current >= 0) audio.currentTime = 0;
+      want = true; start();
+    } else {
+      load(hist.pop(), true);
+      want = true; start();
+    }
+  }
+  function toggleMusic() { if (audio.paused) { want = true; start(); } else audio.pause(); }
+
+  /* ---------------- jumpscare hook ---------------- */
+  function placeholderJumpscare() {
+    jsEl.classList.add("on");
+    setTimeout(function () { jsEl.classList.remove("on"); }, 700);
+  }
+  function fireJumpscare() {
+    log("jumpscare fired");
+    try { window.CATSO.jumpscare(); } catch (e) { log("jumpscare error: " + e.message); }
+  }
+
+  /* ---------------- debug menu ---------------- */
+  function fmt(s) {
+    if (!isFinite(s) || s < 0) s = 0;
+    s = Math.floor(s);
+    return (s / 60 | 0) + ":" + pad(s % 60);
+  }
+  function q(sel) { return dbg.querySelector(sel); }
+  var seeking = false;
+  function paintDbg() {
+    if (!dbgOpen) return;
+    q(".v-t").textContent = fmt(remaining() / 1000) + (paused ? " (paused)" : "") + (dead ? " (GET OUT)" : "");
+    q(".tpz").textContent = paused ? "RESUME TIMER" : "PAUSE TIMER";
+    q(".v-s").textContent = current >= 0 ? ("bgm" + (current + 1) + " " + (audio.paused ? "paused" : "playing")) : "none yet";
+    q(".pp").textContent = audio.paused ? "PLAY" : "PAUSE";
+    q(".tc").textContent = fmt(audio.currentTime);
+    q(".td").textContent = fmt(audio.duration);
+    if (!seeking) q(".sk-r").value = audio.duration ? Math.round(audio.currentTime / audio.duration * 1000) : 0;
+    var b = dbg.querySelectorAll("[data-s]");
+    for (var i = 0; i < b.length; i++) {
+      b[i].classList.toggle("on", i === current);
+      b[i].disabled = !!failed[i];
+    }
+    q(".v-j").textContent = window.CATSO.jumpscare === placeholderJumpscare ? "slot empty" : "custom loaded";
+    var lg = q(".lg");
+    lg.textContent = logs.join("\n");
+    lg.scrollTop = lg.scrollHeight;
+  }
+  function toggleDbg(force) {
+    dbgOpen = typeof force === "boolean" ? force : !dbgOpen;
+    dbg.classList.toggle("on", dbgOpen);
+    clearInterval(dbgTimer);
+    if (dbgOpen) { paintDbg(); dbgTimer = setInterval(paintDbg, 300); }
+  }
+  function wireDbg() {
+    dbg.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button") : null;
+      if (!b || b.disabled) return;
+      if (b.hasAttribute("data-t")) setRemaining(+b.getAttribute("data-t"));
+      else if (b.hasAttribute("data-s")) playIndex(+b.getAttribute("data-s"));
+      else {
+        var a = b.getAttribute("data-a");
+        if (a === "x") toggleDbg(false);
+        else if (a === "trst") { reset(); log("timer reset to 20:00"); }
+        else if (a === "tpz") setPaused(!paused);
+        else if (a === "dry") die(false);
+        else if (a === "real") die(true);
+        else if (a === "pp") toggleMusic();
+        else if (a === "prev") prevTrack();
+        else if (a === "next") nextTrack();
+        else if (a === "js") fireJumpscare();
+      }
+      paintDbg();
+    });
+    var sk = q(".sk-r"), vo = q(".vo");
+    sk.addEventListener("pointerdown", function () { seeking = true; });
+    document.addEventListener("pointerup", function () { seeking = false; });
+    sk.addEventListener("input", function () {
+      if (audio.duration) audio.currentTime = sk.value / 1000 * audio.duration;
+    });
+    vo.value = Math.round(VOL * 100);
+    vo.addEventListener("input", function () {
+      VOL = vo.value / 100;
+      if (!audio.paused && !dead) { clearInterval(fadeT); fadeT = null; audio.volume = VOL; }
+    });
+  }
+
+  // ways to open the secret menu: type "debug", press ` , tap the countdown 5 times, or hold it for 1.2 s
+  function wireOpeners() {
+    var buf = "";
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && dbgOpen) { toggleDbg(false); return; }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === "`") { toggleDbg(); return; }
+      if (e.key && e.key.length === 1) {
+        buf = (buf + e.key.toLowerCase()).slice(-5);
+        if (buf === "debug") { buf = ""; toggleDbg(); }
+      }
+    });
+    var taps = [], holdT = null, hx = 0, hy = 0;
+    function cancelHold() { clearTimeout(holdT); holdT = null; }
+    hud.addEventListener("pointerdown", function (e) {
+      var now = Date.now();
+      taps = taps.filter(function (t) { return now - t < 2500; });
+      taps.push(now);
+      if (taps.length >= 5) { taps = []; cancelHold(); toggleDbg(); return; }
+      hx = e.clientX; hy = e.clientY;
+      cancelHold();
+      holdT = setTimeout(function () {
+        holdT = null; taps = [];
+        try { if (navigator.vibrate) navigator.vibrate(40); } catch (err) {}
+        toggleDbg();
+      }, 1200);
+    });
+    hud.addEventListener("pointermove", function (e) {
+      if (holdT && (Math.abs(e.clientX - hx) > 12 || Math.abs(e.clientY - hy) > 12)) cancelHold();
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { hud.addEventListener(n, cancelHold); });
+    hud.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  }
 
   /* ---------------- start ---------------- */
+  function focusFrame() { try { if (window.CATSO_FRAME) window.CATSO_FRAME.contentWindow.focus(); } catch (e) {} }
+
   function init() {
     build();
+    wireDbg();
+    wireOpeners();
     reset();
     setInterval(tick, 250);
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) { pauseMusic(); return; }
-      reset();        // visitor came back: countdown starts over
+      if (document.hidden) { pauseMusic(); log("tab hidden"); return; }
+      if (!paused) reset();   // visitor came back: countdown starts over
+      log("visitor came back" + (paused ? " (timer paused, not reset)" : ": timer reset"));
       resumeMusic();
       focusFrame();
     });
     window.addEventListener("pageshow", function (e) { if (e.persisted) { reset(); resumeMusic(); } });
     attach(document);
     start();
+    log("ready");
   }
 
-  window.CATSO = { attach: attach };
+  window.CATSO = {
+    attach: attach,
+    jumpscare: placeholderJumpscare, // replace this in jumpscare.js
+    openDebug: function () { toggleDbg(true); },
+    timeLeft: function () { return remaining(); },
+    setTime: setRemaining,
+    getOut: die,
+    log: log
+  };
   if (document.body) init(); else document.addEventListener("DOMContentLoaded", init);
 })();
