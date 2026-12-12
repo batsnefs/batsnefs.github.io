@@ -3,6 +3,7 @@
    - at 0 it shows GET OUT and reloads the page
    - random bgm1.mp3 ... bgm7.mp3 in the background, no title or controls shown
    - debug menu (secret): type  debug  or press the ` key, or tap the countdown 5 times, or hold it for 1.2 seconds
+   - every debug action goes through  CATSO.act(action, value)  so global.js can broadcast it to everyone
    Jumpscare hook: set  window.CATSO.jumpscare = function () { ... }  (see jumpscare.js). */
 (function () {
   "use strict";
@@ -117,6 +118,7 @@
       '<div class="r"><button type="button" data-a="trst">RESET 20:00</button><button type="button" data-a="tpz" class="tpz">PAUSE TIMER</button></div>' +
       '<div class="sec">GET OUT</div>' +
       '<div class="r"><button type="button" data-a="dry" class="w">TEST (NO RELOAD)</button><button type="button" data-a="real" class="w">REAL (RELOADS)</button></div>' +
+      '<div class="r"><button type="button" data-a="reload" class="w">RELOAD PAGE</button></div>' +
       '<div class="sec">MUSIC<span class="v-s"></span></div>' +
       '<div class="sk"><span class="tc">0:00</span><input class="sk-r" type="range" min="0" max="1000" value="0" aria-label="Seek"><span class="td">0:00</span></div>' +
       '<div class="r"><button type="button" data-a="prev">PREV</button><button type="button" data-a="pp" class="pp">PLAY</button><button type="button" data-a="next">NEXT</button></div>' +
@@ -296,9 +298,9 @@
   function pauseMusic() { if (!audio.paused) { resumeAfter = true; audio.pause(); } }
   function resumeMusic() { if (resumeAfter && want) { resumeAfter = false; audio.play().catch(function () {}); } }
 
-  // controls used by the debug menu
+  // music controls used by the debug menu
   function playIndex(i) {
-    if (failed[i]) return;
+    if (failed[i] || !(i >= 0 && i < TRACKS.length)) return;
     bag = bag.filter(function (x) { return x !== i; });
     want = true;
     load(i);
@@ -314,7 +316,12 @@
       want = true; start();
     }
   }
-  function toggleMusic() { if (audio.paused) { want = true; start(); } else audio.pause(); }
+  function setVol(n) {
+    n = Math.max(0, Math.min(100, +n || 0));
+    VOL = n / 100;
+    if (!audio.paused && !dead) { clearInterval(fadeT); fadeT = null; audio.volume = VOL; }
+    if (dbg) { var vo = dbg.querySelector(".vo"); if (vo) vo.value = Math.round(VOL * 100); }
+  }
 
   /* ---------------- jumpscare hook ---------------- */
   function placeholderJumpscare() {
@@ -324,6 +331,26 @@
   function fireJumpscare() {
     log("jumpscare fired");
     try { window.CATSO.jumpscare(); } catch (e) { log("jumpscare error: " + e.message); }
+  }
+
+  /* ---------------- actions ----------------
+     run(action, value) does the thing on THIS device.
+     act(action, value) is what the debug menu calls; global.js swaps it so the action can be sent to everyone. */
+  function run(a, v) {
+    switch (a) {
+      case "t": setRemaining(+v); break;
+      case "trst": reset(); log("timer reset to 20:00"); break;
+      case "tpz": setPaused(!!v); break;
+      case "out": die(v === "real"); break;
+      case "mus": if (v === "pause") audio.pause(); else { want = true; start(); } break;
+      case "next": nextTrack(); break;
+      case "prev": prevTrack(); break;
+      case "song": playIndex(+v); break;
+      case "vol": setVol(v); break;
+      case "js": fireJumpscare(); break;
+      case "reload": location.reload(); break;
+    }
+    paintDbg();
   }
 
   /* ---------------- debug menu ---------------- */
@@ -363,19 +390,21 @@
     dbg.addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest("button") : null;
       if (!b || b.disabled) return;
-      if (b.hasAttribute("data-t")) setRemaining(+b.getAttribute("data-t"));
-      else if (b.hasAttribute("data-s")) playIndex(+b.getAttribute("data-s"));
+      var A = function (a, v) { window.CATSO.act(a, v); };
+      if (b.hasAttribute("data-t")) A("t", +b.getAttribute("data-t"));
+      else if (b.hasAttribute("data-s")) A("song", +b.getAttribute("data-s"));
       else {
         var a = b.getAttribute("data-a");
         if (a === "x") toggleDbg(false);
-        else if (a === "trst") { reset(); log("timer reset to 20:00"); }
-        else if (a === "tpz") setPaused(!paused);
-        else if (a === "dry") die(false);
-        else if (a === "real") die(true);
-        else if (a === "pp") toggleMusic();
-        else if (a === "prev") prevTrack();
-        else if (a === "next") nextTrack();
-        else if (a === "js") fireJumpscare();
+        else if (a === "trst") A("trst");
+        else if (a === "tpz") A("tpz", !paused);
+        else if (a === "dry") A("out", "test");
+        else if (a === "real") A("out", "real");
+        else if (a === "reload") A("reload");
+        else if (a === "pp") A("mus", audio.paused ? "play" : "pause");
+        else if (a === "prev") A("prev");
+        else if (a === "next") A("next");
+        else if (a === "js") A("js");
       }
       paintDbg();
     });
@@ -383,13 +412,11 @@
     sk.addEventListener("pointerdown", function () { seeking = true; });
     document.addEventListener("pointerup", function () { seeking = false; });
     sk.addEventListener("input", function () {
-      if (audio.duration) audio.currentTime = sk.value / 1000 * audio.duration;
+      if (audio.duration) audio.currentTime = sk.value / 1000 * audio.duration; // seek is always local
     });
     vo.value = Math.round(VOL * 100);
-    vo.addEventListener("input", function () {
-      VOL = vo.value / 100;
-      if (!audio.paused && !dead) { clearInterval(fadeT); fadeT = null; audio.volume = VOL; }
-    });
+    vo.addEventListener("input", function () { setVol(vo.value); });                          // instant, local
+    vo.addEventListener("change", function () { window.CATSO.act("vol", +vo.value); });       // released: send to everyone if global is on
   }
 
   // ways to open the secret menu: type "debug", press ` , tap the countdown 5 times, or hold it for 1.2 s
@@ -397,6 +424,8 @@
     var buf = "";
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && dbgOpen) { toggleDbg(false); return; }
+      var t = e.target && e.target.tagName;
+      if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return; // typing in the menu must not toggle it
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.key === "`") { toggleDbg(); return; }
       if (e.key && e.key.length === 1) {
@@ -433,6 +462,7 @@
     build();
     wireDbg();
     wireOpeners();
+    window.CATSO.dbg = dbg;
     reset();
     setInterval(tick, 250);
     document.addEventListener("visibilitychange", function () {
@@ -451,6 +481,9 @@
   window.CATSO = {
     attach: attach,
     jumpscare: placeholderJumpscare, // replace this in jumpscare.js
+    run: run,                        // do an action on this device
+    act: run,                        // what the debug menu calls (global.js can send it to everyone instead)
+    dbg: null,                       // the debug menu element (set when the page is ready)
     openDebug: function () { toggleDbg(true); },
     timeLeft: function () { return remaining(); },
     setTime: setRemaining,
