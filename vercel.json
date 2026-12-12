@@ -1,7 +1,3 @@
 {
-  "routes": [
-    { "src": "^/$", "dest": "/shell.html" },
-    { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/index.html" }
-  ]
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
